@@ -224,20 +224,29 @@ return Math.round(10+small*(1+v/[1,8,7,10,9][c])+v*(c===3?1.8:.65))
 let combo=0,emptyHits=0,dest=0,rank=0,reason='',ranks=[];
 const boardURL="https://script.google.com/macros/s/AKfycbzyldgpoIRPG_7euAwAmDPArW9Y9b-X8ho3sfguwO76HfTHJxMMHG3hikttHd9TUXg/exec",shared=!!boardURL;
 let boardMsg='',seq=0,lastRun=null;
+function topRows(rows,k){return rows.slice().sort((a,b)=>b[k]-a[k]||b[1-k]-a[1-k]).slice(0,10)}
+function keepBoth(rows){
+ const ids=new Set(topRows(rows,0).concat(topRows(rows,1)).map(x=>x[2]));
+ return rows.filter(x=>ids.has(x[2]))
+}
+let boardMode=0;
+function qualifies(rows,run,k){return topRows(rows.concat([run]),k).some(x=>x[2]===run[2])}
 function localRows(){try{return JSON.parse(localStorage.getItem('nest-local10')||'[]')}catch{return []}}
 async function board(row){
  if(!shared){
  let a=localRows();
- if(row&&!a.some(x=>x[2]===row[2])){a.push(row);a.sort((a,b)=>b[0]-a[0]);a.splice(10);localStorage.setItem('nest-local10',JSON.stringify(a))}
+ if(row&&!a.some(x=>x[2]===row[2])){a.push(row);a=keepBoth(a);localStorage.setItem('nest-local10',JSON.stringify(a))}
  return a
  }
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
  try{
- const res=await fetch(boardURL,{cache:'no-store',signal:ctrl.signal,...(row?{method:'POST',body:JSON.stringify(row)}:{})});
+ const res=await fetch(boardURL+'?dual=1',{cache:'no-store',signal:ctrl.signal,...(row?{method:'POST',body:JSON.stringify(row)}:{})});
  if(!res.ok)throw Error();
- const a=await res.json();
+ const payload=await res.json();
+ if(Array.isArray(payload))throw Error('old');
+ const a=payload.records;
  if(!Array.isArray(a)||!a.every(x=>Array.isArray(x)&&Number.isSafeInteger(x[0])&&typeof x[3]==='string'))throw Error();
- return a.slice(0,10)
+ return a.slice(0,20)
  }finally{clearTimeout(timer)}
 }
 let pendingName=null, saving=false;
@@ -265,33 +274,37 @@ async function refreshBoard(run){
  ranks=rows;boardMsg='';
  if(!run)return;
  if(!rows.some(x=>x[2]===run[2])){
- if(rows.length>=10&&run[0]<=rows[9][0])return;
+ if(!qualifies(rows,run,0)&&!qualifies(rows,run,1))return;
+ boardMode=qualifies(rows,run,0)?0:1;
  if(!run[3]){boardMsg='名前入力待ち';askName(run);return}
  boardMsg='登録中…';saving=true;
  const updated=await board(run);if(seq!==token)return;
  ranks=updated;boardMsg=''
  }
  rank=ranks.findIndex(x=>x[2]===run[2])+1;
- if(!rank)boardMsg='登録結果を確認できません'
- }catch{if(seq===token)boardMsg=saving?'登録に失敗':'ランキング取得に失敗'}
+ if(!rank)boardMsg='登録結果を確認できません';
+ else if(!topRows(ranks,boardMode).some(x=>x[2]===run[2]))boardMode=1-boardMode
+ }catch(err){if(seq===token)boardMsg=err.message==='old'?'Apps Script の更新が必要です':saving?'登録に失敗':'ランキング取得に失敗'}
  finally{if(seq===token)saving=false}
 }
 function showBoard(end){
  let y=end?238:116,step=end?23:33;
- tx((shared?'みんなの':'この端末の')+'ランキング　上位10位',416,y,20,'#ffdf9a',serif);
+ tx(shared?'みんなの上位10位':'端末の上位10位',222,y,18,'#ffdf9a',serif);
+ btn('合計ポイント',320,y-18,177,36,()=>boardMode=0,boardMode===0);
+ btn('巣立ち羽数',509,y-18,174,36,()=>boardMode=1,boardMode===1);
  if(end&&boardMsg==='名前入力待ち'){btn('名前を入力',292,326,248,66,()=>askName(lastRun),true);return}
- if(boardMsg.includes('失敗')||boardMsg.includes('確認できません'))btn('再試行',584,y-17,107,34,()=>refreshBoard(end?lastRun:null));
+ if(boardMsg.includes('失敗')||boardMsg.includes('確認できません'))btn('再試行',345,y+step*5+23,142,40,()=>refreshBoard(end?lastRun:null));
  if(!ranks.length||boardMsg)tx(boardMsg||'まだ記録がありません',416,y+step*5,18);
- if(!boardMsg)ranks.forEach(([points,count,id,name],j)=>{
- let yy=y+32+j*step,hi=end&&rank===j+1,c=hi?'#1b3024':'#fff4d6';
+ if(!boardMsg)topRows(ranks,boardMode).forEach(([points,count,id,name],j)=>{
+ let yy=y+32+j*step,hi=end&&lastRun&&lastRun[2]===id,c=hi?'#1b3024':'#fff4d6';
  box(130,yy-step/2,572,step-2,hi?'#f4d58e':j%2?'#203c31':'#284638');
- tx(j+1+'位',174,yy,17,c);tx(name,335,yy,17,c);tx(points+' 点',526,yy,17,c);tx(count+' 羽',644,yy,17,c)
+ tx(j+1+'位',174,yy,17,c);tx(name,335,yy,17,c);tx(boardMode?count+' 羽':points+' 点',517,yy,18,hi?c:'#ffdf9a');tx(boardMode?points+' 点':count+' 羽',640,yy,15,c)
  })
 }
 function finish(){stopField();
 if(scene==='end')return;
 ending=clock<=0?'日が暮れました':'親鳥が力尽きました';se(69,64,62);scene='end';life=0;flash=0;
-lastRun=[total(),score,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'0000'];refreshBoard(lastRun);persist()
+boardMode=0;lastRun=[total(),score,Date.now().toString(36)+'-'+Math.random().toString(36).slice(2)+'0000'];refreshBoard(lastRun);persist()
 }
 function results(){
 wash('#10221ace');box(60,42,712,540,'#10281ff7','#e2cd9a99',14);
