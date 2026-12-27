@@ -216,11 +216,8 @@ if([3,27,28].includes(k))return 3;
 return 4
 }
 function total(){return pts+score*500-miss}
-function value(b){
-let v=b.speed,small=135/(b.size*(scene===3||scene===5?coverage[b.k]:1)),c=group(b.k);
-if(!c)return Math.round(1.5*Math.round(36+small+92/(1+v*3)));
-return Math.round(10+small*(1+v/[1,8,7,10,9][c])+v*(c===3?1.8:.65))
-}
+const catchPoints=[0,10,20,30,50,100];
+function value(b){return group(b.k)===0?50:catchPoints[types[b.k][2]]}
 let combo=0,emptyHits=0,dest=0,rank=0,reason='',ranks=[];
 const boardURL="https://script.google.com/macros/s/AKfycbzyldgpoIRPG_7euAwAmDPArW9Y9b-X8ho3sfguwO76HfTHJxMMHG3hikttHd9TUXg/exec",shared=!!boardURL;
 let boardMsg='',seq=0,lastRun=null;
@@ -231,19 +228,20 @@ function keepBoth(rows){
 }
 let boardMode=0;
 function qualifies(rows,run,k){return topRows(rows.concat([run]),k).some(x=>x[2]===run[2])}
-function localRows(){try{return JSON.parse(localStorage.getItem('nest-local10')||'[]')}catch{return []}}
+try{for(const key of ['nest-local10','nest-top5'])localStorage.removeItem(key)}catch{}
+function localRows(){try{return JSON.parse(localStorage.getItem('nest-fixed1')||'[]')}catch{return []}}
 async function board(row){
  if(!shared){
  let a=localRows();
- if(row&&!a.some(x=>x[2]===row[2])){a.push(row);a=keepBoth(a);localStorage.setItem('nest-local10',JSON.stringify(a))}
+ if(row&&!a.some(x=>x[2]===row[2])){a.push(row);a=keepBoth(a);localStorage.setItem('nest-fixed1',JSON.stringify(a))}
  return a
  }
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
  try{
- const res=await fetch(boardURL+'?dual=1',{cache:'no-store',signal:ctrl.signal,...(row?{method:'POST',body:JSON.stringify(row)}:{})});
+ const res=await fetch(boardURL+'?dual=1&rules=fixed1',{cache:'no-store',signal:ctrl.signal,...(row?{method:'POST',body:JSON.stringify(row)}:{})});
  if(!res.ok)throw Error();
  const payload=await res.json();
- if(Array.isArray(payload))throw Error('old');
+ if(payload?.rules!=='fixed1')throw Error('old');
  const a=payload.records;
  if(!Array.isArray(a)||!a.every(x=>Array.isArray(x)&&Number.isSafeInteger(x[0])&&typeof x[3]==='string'))throw Error();
  return a.slice(0,20)
@@ -822,7 +820,7 @@ p.restore()
 }function wash(c='#0a1913a6'){g.fillStyle=c;g.fillRect(0,0,832,624)}function bar(x,y,w,v,col){box(x,y,w,8,'#ffffff36','',3);if(v>0)box(x,y,w*clamp(v/100,0,1),8,col,'',3)}function icon(k,x,y){let sz=scene==="book"?60:50;g.drawImage(sprites[k],x-sz/2,y-sz/2,sz,sz)}function fullscreen(){if(document.fullscreenElement){document.exitFullscreen();return}if(!root.requestFullscreen){notify('この表示では全画面にできません',3);return}try{root.requestFullscreen().catch(()=>notify('この表示では全画面にできません',3))}catch{notify('この表示では全画面にできません',3)}}function fsBtn(){box(759,14,57,52,'#0c201edb','#fcf5ce87');g.strokeStyle='#fff9dd';g.lineWidth=2.8;for(let i of [-1,1])for(let j of [-1,1]){let x=787+i*13,y=40+j*11;g.beginPath();g.moveTo(x-i*9,y);g.lineTo(x,y);g.lineTo(x,y-j*8);g.stroke()
 }zone(759,14,57,52,fullscreen)
 }function home(){let grad=g.createLinearGradient(0,0,0,624);grad.addColorStop(0,'#101f240c');grad.addColorStop(.55,'#101f2400');grad.addColorStop(1,'#04100ee0');wash(grad);g.save();g.shadowBlur=18;g.shadowColor='#0c2114';g.shadowOffsetY=4;for(let i=0;i<3;i++)tx('巣立ち'[i],535,139+i*93,90,'#fffceb',serif,600);g.restore();btn('はじめる',24,514,148,62,start,true);btn('昆虫図鑑',181,514,148,62,()=>go('book'));btn('ランキング',338,514,168,62,()=>go('ranks'));btn('遊び方',515,514,148,62,()=>go('help'));btn('設定',672,514,136,62,options);fsBtn()
-}function status(){box(15,14,285,64,'#0a201de8');tx('満腹',55,32,17);tx('栄養',55,59,17);bar(90,28,139,hunger,hunger<28?'#ff8666':'#b2da65');bar(90,55,139,food/need*100,'#88d9f0');tx(Math.ceil(hunger),263,32,16);tx(food+'/'+need,263,59,16);let s=Math.max(0,Math.ceil(clock));box(318,14,151,52,'#0a201de8');tx(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),393,41,27,s<30?'#ff9b78':'#fff7dc');box(486,14,179,52,'#0a201de8');tx(total()+' 点',575,30,20,'#ffdf87');tx('巣立ち '+score+' 羽',575,54,15);btn('Ⅱ',682,14,60,52,()=>{helpIndex=0;pause=true});fsBtn();if(scene===0){for(let [i,X,Y,yy] of places()){
+}function status(){box(15,14,285,64,'#0a201de8');tx('満腹',55,32,17);tx('栄養',55,59,17);bar(90,28,139,hunger,hunger<28?'#ff8666':'#b2da65');bar(90,55,139,food/need*100,'#88d9f0');tx(Math.ceil(hunger),263,32,16);tx(food+'/'+need,263,59,16);let s=Math.max(0,Math.ceil(clock));box(318,14,151,52,'#0a201de8');tx(Math.floor(s/60)+':'+String(s%60).padStart(2,'0'),393,41,27,s<30?'#ff9b78':'#fff7dc');box(486,14,179,52,'#0a201de8');tx(total()+' 点',575,30,20,'#ffdf87');tx('巣立ち '+score+' 羽',575,54,15);{let hi=hit(672,14,70,52);box(672,14,70,52,hi?'#fff2ca':'#13261fe8','#fff6d19c',5);g.save();g.fillStyle=hi?'#203225':'#fff9ed';g.fillRect(696,27,8,26);g.fillRect(710,27,8,26);g.restore();zone(672,14,70,52,()=>{helpIndex=0;pause=true})}fsBtn();if(scene===0){for(let [i,X,Y,yy] of places()){
 let b=nest[i],x=X*4,y=Y*4;
 if(b.egg)zone(x-43,y-74,86,104,()=>act(i));
 else{
@@ -832,7 +830,7 @@ zone(x-64,y-(Y===110?140:185),128,Y===110?178:223,()=>act(i));zone(x-54,yy,108,3
 }if(pools[scene])shade(['','','木の幹','草むら','倒木','花畑','木の枝'][scene],76,104,21,'#fff9de',serif);let grad=g.createLinearGradient(0,499,0,624);grad.addColorStop(0,'#07151300');grad.addColorStop(1,'#071513ed');wash(grad);stock();box(644,488,172,38,'#0c201edf');tx(combo+' コンボ',730,508,19,combo?'#ffdd85':'#fff9de');btn('自分で食べる',295,544,206,64,eat);btn(scene===0?'餌探し':'次へ',514,544,135,64,onward,true);btn('巣へ戻る',662,544,154,64,()=>{if(scene!==0)leave(0)},scene!==0)
 }let helpIndex=0;
 const guide=[[["制限時間内に多くのヒナを巣立たせましょう"],["「餌探し」のボタンを押して、ヒナに食べさせる虫を","捕まえに行きましょう"],["虫を捕まえたら巣に戻りましょう。","ヒナをクリックすると給餌することができます"],["ヒナには空腹度と成長度があり、空腹度が0になると","死亡します。成長度がMAXになると巣立ちます"],["親鳥（プレイヤー）は、虫を食べることで","新たな卵を産む事が出来ます"]],[["画面内の虫がいなくなったら次の画面に行きましょう"],["画面内に虫がまだいるのに次の画面に移動した場合","ペナルティがあります。見落とさないようにしましょう"],["擬態している虫がいるかもしれません。","注意深く観察しましょう"]],[["羽音が聞こえたら、カッコーが托卵した合図です"],["すぐに自分の巣に戻って、","カッコーの卵を巣から落としましょう"],["間違えて自分の卵を落とさないように気を付けてください"]]];
-function info(){wash('#061511ad');box(45,30,742,564,'#102820f5','#fff7cf88');tx(pause?'ひとやすみ':'遊び方',416,83,32,'#ffedbd',serif);zones=[];
+function info(){wash('#061511ad');box(45,30,742,564,'#102820f5','#fff7cf88');tx(pause?'ルール':'遊び方',416,83,32,'#ffedbd',serif);zones=[];
 let rows=guide[helpIndex],y=helpIndex===0?126:161;
 g.save();g.font='600 21px '+sans;g.textAlign='left';g.textBaseline='middle';
 for(let lines of rows){
