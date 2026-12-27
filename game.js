@@ -41,7 +41,7 @@ function eveningStep(dt){
  if(typeof scene!=='number'||pause||draft)return;
  if(!evening&&clock<=60&&clock>0){
  evening=true;frogAt=t+3+rand()*3;
- if(!flash)notify('残り１分　虫が増えます！')
+
  }
  if(evening){fieldTime+=dt;sunset=Math.min(1,sunset+dt/15)}
 }
@@ -185,13 +185,9 @@ tx(label,210,y,21,'#fff6db',serif);
 for(let sign of [-1,1])btn(sign===1?'＋':'−',sign===1?684:421,y-20,62,40,()=>{mix[i]=clamp(mix[i]+10*sign,0,100);if(i)se(79);else next=0});
 tx(mix[i]+'％',584,y,22,'#ffe0a0')
 }function notify(s,sec=2){note=s;life=sec}try{let log=null;if(log)for(let i=0;i<types.length;i++)book[i]=Math.max(book[i]||0,Number(log[i])||0)}catch{}for(let i in record)book[i]=Math.max(book[i]||0,record[i]);let draft=null;function persist(){}
-function odds(m){
- let any=Math.min(100,66*m),two=Math.min(any,10*m);
- return [100-any,any-two,two]
-}
-function roll(m,r){
- let [none,one]=odds(m);
- return r*100<none?0:r*100<none+one?1:2
+function roll(late,r){
+ if(late)return r<.10?0:r<.80?1:2;
+ return r<.34?0:r<.90?1:2
 }
 function options(){mix=vol.slice();draft=true;life=0}
 function settings(){
@@ -412,7 +408,7 @@ let hungry=birds.filter(b=>b.h<35);
 peep(choose(hungry.length?hungry:birds));
 callIn=(hungry.length?1.6:3.5)+rand()*1.9
 }
-function chick(){return {h:82,g:0,special:false,egg:0,bite:0}}function start(){resetEvening();loadField();combo=emptyHits=rank=0;reason='';miss=flash=0;route=2;positions=[0,1,2,3];clock=150;hunger=100;food=score=sel=pts=0;pause=false;bag=[];skins=[];raid=25+rand()*22;nest=[{...chick(),egg:10},{...chick(),egg:10},null];go(0);notify('卵は10秒で孵ります。餌探しへ！')}function go(n){flipX=(n===3||n===5)&&rand()<.5;flash=0;scene=n;if(n===0)callIn=.4;life=0;bugs=[];if(!pools[n])return;route=n===6?2:n+1;spawn(n,roll((evening||clock<=60?1.8:1),rand()))}
+function chick(){return {h:82,g:0,special:false,egg:0,bite:0}}function start(){resetEvening();loadField();combo=emptyHits=rank=0;reason='';miss=flash=0;route=2;positions=[0,1,2,3];clock=150;hunger=100;food=score=sel=pts=0;pause=false;bag=[];skins=[];raid=25+rand()*22;nest=[{...chick(),egg:10},{...chick(),egg:10},null];go(0);notify('卵は10秒で孵ります。餌探しへ！')}function go(n){flipX=(n===3||n===5)&&rand()<.5;flash=0;scene=n;if(n===0)callIn=.4;life=0;bugs=[];if(!pools[n])return;route=n===6?2:n+1;spawn(n,roll(evening||clock<=60,rand()))}
 function spawn(n,count){if(n===6)return forestSpawn(count);count=Math.min(count,2-bugs.length);for(let i=0;i<count;i++){let k=i===0&&n!==5&&rand()*66<1?({2:102,3:104,4:103})[n]:choose(pools[n]),x,y;for(let j=0;j<24;j++){x=21+rand()*166;y=34+rand()*77;if(n===5&&(k===32||group(k)===2))[x,y]=patch(blooms);if(k===10){[x,y]=patch([[40,44],[76,65],[124,36],[68,107],[50,83],[45,103],[107,46],[86,73]]);if(flipX)x=208-x};if(!bugs.some(b=>Math.hypot(b.x-x,b.y-y)<37))break
 }let {size,mm}=specimen(k,n),edge=Math.max(21,size*scaleOf(k)*.46);x=clamp(x,edge,208-edge);y=clamp(y,Math.max(34,edge+12),Math.min(111,133-edge));let speed=speciesSpeed(k);bugs.push({x,y,k,size,mm,speed,wait:0,a:rand()*6.28,f:rand()*8,dir:rand()*6.28})
 }}function lay(){let j=nest.slice(0,3).indexOf(null);if(food<need||j<0)return false;se(69,76);food-=need;nest[j]={...chick(),egg:10};return true
@@ -478,7 +474,7 @@ function fledglingCall(){
 }
 function act(i){let b=nest[i];if(!b)return;if(b.egg>0){nest[i]=null;let laid=lay();notify((b.special?'托卵を取り除いた':'自分の卵を落としてしまった')+(laid?'　新しい卵を産みました':''));return}if(!bag.length)return notify('餌を持っていません');let k=spend(),v=types[k][1];b.h=Math.min(100,b.h+v);b.g+=v;if(b.special&&b.g>=100){revealCuckoo(i);return}if(b.g<100)se(76,79);b.bite=.55;if(b.g>=100){nest[i]=null;score++;fledglingCall();notify('巣立ち ＋500点'+(lay()?'　新しい卵を産みました':''))
 }else{notify(types[k][0]+'を与えた',1.1);peep(b,.17);callIn=2.6}
-}function catchAt(x,y){if(flash)return;let front=layers().reverse().find(b=>{let zoom=bugZoom(b),dx=(x-b.x)/zoom,dy=(y-b.y)/zoom/squash(b),l=Math.cos(b.a)*dx+Math.sin(b.a)*dy,h=-Math.sin(b.a)*dx+Math.cos(b.a)*dy;let r=b.size*depth(b)*(scene===3||scene===5?coverage[b.k]:1)/2;let pad=1.25*clamp((16-2*r*zoom)/8,0,1)/zoom;if(scene===3||scene===5){
+}function catchAt(x,y){if(flash)return;let front=layers().reverse().find(b=>{let zoom=bugZoom(b),dx=(x-b.x)/zoom,dy=(y-b.y)/zoom/squash(b),l=Math.cos(b.a)*dx+Math.sin(b.a)*dy,h=-Math.sin(b.a)*dx+Math.cos(b.a)*dy;let r=b.size*depth(b)*(scene===3||scene===5?coverage[b.k]:1)/2;let pad=(.5+1.25*clamp((16-2*r*zoom)/8,0,1))/zoom;if(scene===3||scene===5){
 let wing=group(b.k)===1,ax=wing ? .71+.29*Math.cos(t*9+b.f):1;
 let rx=Math.max(3.7,r*(wing?ax:1)+1.2),ry=Math.max(3.7,r*(wing?.78:b.k>=52&&b.k<=60?.31:[8,10,32,34,35,51].includes(b.k)?.55:.85)+1);
 return (l/(rx+pad))**2+(h/(ry+pad))**2<=1
