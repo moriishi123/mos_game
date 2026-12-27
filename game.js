@@ -231,7 +231,7 @@ async function board(row){
  if(row&&!a.some(x=>x[2]===row[2])){a.push(row);a.sort((a,b)=>b[0]-a[0]);a.splice(10);localStorage.setItem('nest-local10',JSON.stringify(a))}
  return a
  }
- const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
  try{
  const res=await fetch(boardURL,{cache:'no-store',signal:ctrl.signal,...(row?{method:'POST',body:JSON.stringify(row)}:{})});
  if(!res.ok)throw Error();
@@ -240,6 +240,23 @@ async function board(row){
  return a.slice(0,10)
  }finally{clearTimeout(timer)}
 }
+let pendingName=null, saving=false;
+function askName(run){
+ if(pendingName)return;
+ const form=document.createElement('form');
+ form.style.cssText='position:fixed;z-index:2147483647;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,360px);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:20px;text-align:center;color:#fff4d6;background:#12372e;border:2px solid #f7d48b;border-radius:15px;font:16px/1.6 sans-serif;box-shadow:0 0 0 150vmax #061610a8';
+ form.innerHTML='<strong style="font-size:21px;color:#ffdc80">トップ10入り！　'+run[0]+' 点</strong><br><label>'+(shared?'全員に公開する':'この端末で使う')+'ニックネーム<input autocomplete="off" placeholder="10文字まで・空欄は匿名" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:12px 0;font:18px sans-serif;border-radius:6px"></label><button type="button" style="padding:10px;font-size:16px">あとで</button> <button type="submit" style="padding:10px 24px;background:#ffdc80;font-size:16px">登録する</button>';
+ const field=form.querySelector('input');
+ field.value=run[3]||'';
+ function close(){form.remove();pendingName=null}
+ form.querySelector('button').onclick=()=>{close();boardMsg='名前入力待ち'};
+ form.onsubmit=e=>{
+ e.preventDefault();
+ run[3]=Array.from(field.value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('')||'匿名';
+ close();refreshBoard(run)
+ };
+ pendingName=form;root.appendChild(form);field.focus()
+}
 async function refreshBoard(run){
  const token=++seq;rank=0;boardMsg='集計中…';ranks=[];
  try{
@@ -247,23 +264,23 @@ async function refreshBoard(run){
  if(seq!==token)return;
  ranks=rows;boardMsg='';
  if(!run)return;
- if(!rows.some(x=>x[2]===run[2])&&(rows.length<10||run[0]>rows[9][0])){
- if(!run[3]){
- const val=window.prompt('トップ10入り！ '+(shared?'全員に公開する':'この端末で使う')+'ニックネーム（10文字まで）\n空欄は匿名、キャンセルで登録しません','');
- if(val===null){boardMsg='登録をキャンセルしました';return}
- run[3]=Array.from(val.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('')||'匿名'
- }
- boardMsg='登録中…';
+ if(!rows.some(x=>x[2]===run[2])){
+ if(rows.length>=10&&run[0]<=rows[9][0])return;
+ if(!run[3]){boardMsg='名前入力待ち';askName(run);return}
+ boardMsg='登録中…';saving=true;
  const updated=await board(run);if(seq!==token)return;
  ranks=updated;boardMsg=''
  }
- rank=ranks.findIndex(x=>x[2]===run[2])+1
- }catch{if(seq===token)boardMsg='取得・保存に失敗'}
+ rank=ranks.findIndex(x=>x[2]===run[2])+1;
+ if(!rank)boardMsg='登録結果を確認できません'
+ }catch{if(seq===token)boardMsg=saving?'登録に失敗':'ランキング取得に失敗'}
+ finally{if(seq===token)saving=false}
 }
 function showBoard(end){
  let y=end?238:116,step=end?23:33;
  tx((shared?'みんなの':'この端末の')+'ランキング　上位10位',416,y,20,'#ffdf9a',serif);
- if(boardMsg.includes('失敗'))btn('再試行',584,y-17,107,34,()=>refreshBoard(end?lastRun:null));
+ if(end&&boardMsg==='名前入力待ち'){btn('名前を入力',292,326,248,66,()=>askName(lastRun),true);return}
+ if(boardMsg.includes('失敗')||boardMsg.includes('確認できません'))btn('再試行',584,y-17,107,34,()=>refreshBoard(end?lastRun:null));
  if(!ranks.length||boardMsg)tx(boardMsg||'まだ記録がありません',416,y+step*5,18);
  if(!boardMsg)ranks.forEach(([points,count,id,name],j)=>{
  let yy=y+32+j*step,hi=end&&rank===j+1,c=hi?'#1b3024':'#fff4d6';
@@ -281,7 +298,7 @@ wash('#10221ace');box(60,42,712,540,'#10281ff7','#e2cd9a99',14);
 tx(reason||ending,416,88,24,'#fff4d6',serif);
 tx(total()+' 点',416,148,49,'#ffdc80',serif);
 tx('捕獲  '+pts+' 点　　見逃し  −'+miss+' 点　　巣立ち  '+score+' 羽  ＋'+score*500+' 点',416,201,19);
-showBoard(true);
+showBoard(true);if(saving||pendingName)return;
 btn('タイトルへ',150,502,242,54,()=>go('home'));btn('もう一度',424,502,255,54,start,true)
 }
 function stock(){
@@ -805,7 +822,7 @@ zone(x-64,y-(Y===110?140:185),128,Y===110?178:223,()=>act(i));zone(x-54,yy,108,3
 }else tx('未発見',x+177,y+34,19,'#827558')
 });btn('前へ',60,522,145,50,()=>page=(page+9)%10);tx((page+1)+' / 10',250,548,19,'#303d27');btn('次へ',627,522,145,50,()=>page=(page+1)%10);btn('タイトルへ',296,522,240,50,()=>go('home'))
 }function render(){zones=[];p.save();if(scene===3||scene===5){p.translate(flipX?208:0,0);p.scale(flipX?-1:1,1)}p.drawImage(scene===6?forest.c:images[typeof scene==='number'?(scene===5?49:scene):scene==='book'?3:scene==='end'?0:1],0,0);p.restore();if(scene===0){nestArt();if(rush)drawDeparture()}if(pools[scene])wildlife();stamp();eveningLight();if(draft)settings();else if(pause||scene==='help')info();else if(scene==='home')home();else if(scene==='book')library();else if(scene==='ranks')ranking();else if(scene==='end')results();else{status();reveal()}if(life>0&&!pause){let w=Math.min(804,note.length*20+50);box(416-w/2,85,w,42,'#081e18eb');tx(note,416,106,19)}screen.style.cursor=zones.some(z=>hit(z.x,z.y,z.w,z.h))?'pointer':pools[scene]&&!pause?'crosshair':'default'
-}function coords(e){let r=screen.getBoundingClientRect();mx=(e.clientX-r.left)*832/r.width;my=(e.clientY-r.top)*624/r.height}screen.addEventListener('pointermove',coords);screen.addEventListener('pointerleave',()=>{mx=my=-9});screen.addEventListener('click',e=>{if(rush)return;unlock();if(flash)return;coords(e);let z=zones.slice().reverse().find(z=>hit(z.x,z.y,z.w,z.h));if(z)z.fn();else if(!draft&&!pause&&pools[scene])catchAt(mx/4,my/4);if(e.pointerType==='touch'||!pools[scene])mx=my=-9;render()
+}function coords(e){let r=screen.getBoundingClientRect();mx=(e.clientX-r.left)*832/r.width;my=(e.clientY-r.top)*624/r.height}screen.addEventListener('pointermove',coords);screen.addEventListener('pointerleave',()=>{mx=my=-9});screen.addEventListener('click',e=>{if(pendingName||saving||rush)return;unlock();if(flash)return;coords(e);let z=zones.slice().reverse().find(z=>hit(z.x,z.y,z.w,z.h));if(z)z.fn();else if(!draft&&!pause&&pools[scene])catchAt(mx/4,my/4);if(e.pointerType==='touch'||!pools[scene])mx=my=-9;render()
 });screen.addEventListener('keydown',e=>{if(rush||flash)return;if(e.key==='Escape'&&draft){draft=null;return}if(e.key==='Escape'&&typeof scene==='number'&&!document.fullscreenElement)pause=!pause;if(e.key.toLowerCase()==='f'&&!e.repeat)fullscreen()
 });document.addEventListener('visibilitychange',()=>{soundscape();if(document.hidden&&typeof scene==='number')pause=true});function loop(now){let dt=prev?Math.min(.25,(now-prev)/1000):0;prev=now;music();if(rush)stepFlight(Math.min(.05,dt));else{tick(dt);render()}requestAnimationFrame(loop)}render();requestAnimationFrame(loop)
 })().catch(err=>{let msg=document.getElementById('load');msg.hidden=false;msg.textContent='読み込みに失敗しました。GitHub Pages またはローカルサーバーで開いてください。 '+err.message;console.error(err)})
