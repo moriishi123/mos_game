@@ -225,7 +225,7 @@ function total(){return pts+camo+score*500-miss}
 const catchPoints=[0,10,20,30,50,100];
 function value(b){return catchPoints[types[b.k][2]]+(group(b.k)===0?30:0)}
 let combo=0,emptyHits=0,dest=0,rank=0,ranks=[];
-const boardURL="",shared=!!boardURL;
+const boardURL="https://script.google.com/macros/s/AKfycbzyldgpoIRPG_7euAwAmDPArW9Y9b-X8ho3sfguwO76HfTHJxMMHG3hikttHd9TUXg/exec",shared=!!boardURL;
 let boardMsg='',seq=0,lastRun=null;
 function topRows(rows,k){return rows.slice().sort((a,b)=>b[k]-a[k]||b[1-k]-a[1-k]).slice(0,10)}
 function keepBoth(rows){
@@ -568,6 +568,53 @@ let best=caught.mm>(biggest[k]||0);if(best){biggest[k]=caught.mm;try{localStorag
 try{localStorage.setItem('summerNestBook2',JSON.stringify(book))}catch{}persist();notify((book[k]===1?'初発見　':'')+types[k][0]+' '+caught.mm+'mm'+(best&&book[k]>1?' 最大！':'')+'　＋'+gain+' 点'+(bonus?'　＋１秒！':''),1.4)
 }function tick(dt){if(pause||draft)return;if(flash){eveningStep(dt);flash-=dt;if(flash<.00001){if(clock<=0){finish()}else go(dest)}return}t+=dt;life-=dt;if(typeof scene!=='number')return;clock-=dt;eveningStep(dt);hunger-=dt*.84;if(clock<=0||hunger<=0){finish();return}if(scene!==0&&!nest[3]&&(raid-=raidStep(dt))<=0){positions=[0,1,2];positions.splice(Math.floor(rand()*4),0,3);nest[3]={...chick(),egg:17,special:true,attack:4};wings();raid=35+rand()*25}nest.forEach((b,i)=>{if(!b)return;if(b.egg>0){b.egg=Math.max(0,b.egg-dt);if(!b.egg)se(79,83,86);if(!b.egg&&scene===0){notify('雛が孵りました');callIn=.3};return}b.bite=Math.max(0,b.bite-dt);b.h-=dt*(b.special?3.6:1.05);if(b.h<=0){se(62,55);nest[i]=null;if(scene===0)notify(b.special?'カッコウが力尽きました':'雛が力尽きました');return}if(b.special&&(b.attack-=dt)<=0){let j=nest.findIndex(a=>a&&!a.special);if(j>=0){nest[j]=null;if(scene===0)notify('カッコウが巣から落とした！')}b.attack=7
 }});begging(dt);if(lay()&&scene===0)notify('新しい卵を産みました');for(let b of bugs)walkStep(b,dt)}function oval(x,y,w,h,c,a=0){p.fillStyle=c;p.beginPath();p.ellipse(x,y,w,h,a,0,6.284);p.fill()}const sprites=[[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[50,50],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[36,36],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[32,32],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26],[26,26]].map(([w,h],i)=>{const c=surface(w,h);c.getContext('2d').drawImage(assets[14],i%13*50,Math.floor(i/13)*50,w,h,0,0,w,h);return c});
+
+// Atlas cells contain clipped wings. Repair once before the first frame.
+function repairWingSprites(){
+ const butterfly=sprites[21].getContext('2d');
+ butterfly.clearRect(32,0,4,36);butterfly.clearRect(0,0,36,5);
+ const cicada=surface(42,42),a=cicada.getContext('2d');
+ a.drawImage(sprites[16],0,0,30,36,5,0,30,36);
+ for(const sign of [-1,1]){
+  a.save();a.translate(21,0);a.scale(sign,1);
+  a.beginPath();a.moveTo(.3,33);a.lineTo(5.8,33);
+  a.bezierCurveTo(5.7,36.4,3.6,40,1.8,39.8);a.quadraticCurveTo(.4,39,.3,33);
+  a.fillStyle='#754c39';a.fill();a.strokeStyle='#392821';a.lineWidth=.7;a.stroke();
+  a.strokeStyle='#c69a72';a.lineWidth=.55;a.beginPath();a.moveTo(4.7,30);a.lineTo(3.4,36);a.lineTo(1.8,39);a.moveTo(1.5,33);a.lineTo(3.4,36);a.stroke();a.restore()
+ }
+ sprites[16]=cicada;
+ for(const id of [26,93,94,95]){
+  const blue=id===93,red=id===26||id===94,S=96,c=surface(S,S),q=c.getContext('2d');
+  q.translate(48,0);
+  for(const side of [-1,1]){
+   q.save();q.scale(side,1);
+   for(const hind of [true,false]){
+    q.save();q.translate(0,blue?(hind?27:21):(hind?31:23));
+    q.rotate(blue?(hind?.36:-.18):(hind?.16:-.33));
+    q.scale(blue?.89:1,blue?.61:hind?1.07:.86);
+    q.beginPath();q.moveTo(1,0);q.bezierCurveTo(14,-2.5,36,-5,44,-2);
+    q.bezierCurveTo(48,0,41,4,31,5);q.bezierCurveTo(18,6,12,hind?10:5,1,1);
+    q.closePath();
+    let grad=q.createLinearGradient(0,0,44,0);
+    grad.addColorStop(0,blue?'#7bc6d2aa':red?'#d68b30cf':'#cb99489c');
+    grad.addColorStop(.35,'#e4ebda99');grad.addColorStop(.8,'#c0d5e080');grad.addColorStop(1,'#f6f1d896');
+    q.fillStyle=grad;q.fill();q.lineWidth=1.15;q.strokeStyle='#493a2bd9';q.stroke();q.clip();
+    q.strokeStyle='#504c42aa';q.lineWidth=.66;q.beginPath();
+    for(let y of [-2,1,3.7,6]){q.moveTo(1,.2);q.quadraticCurveTo(20,y,45,y-1)}
+    for(let x=7;x<44;x+=3.7){q.moveTo(x,-4);q.lineTo(x+3,9)}
+    q.stroke();q.fillStyle='#fff9dcbc';q.fillRect(7,-1.6,33,.8);
+    q.fillStyle=red?'#802c18':'#312c26';q.fillRect(35,-3.7,5,2.3);q.restore()
+   }
+   q.restore()
+  }
+  const [x,y,w,h,dy,dh]=({26:[15,3,4,29,6,80],93:[12,0,5,24,7,83],94:[11,1,6,21,7,78],95:[10,0,7,23,5,85]})[id];
+  const bodyW=id===26?11:blue?15:id===94?19:22;
+  q.imageSmoothingEnabled=false;
+  q.drawImage(sprites[id],x,y,w,h,-bodyW/2,dy,bodyW,dh);
+  sprites[id]=c
+ }
+}
+repairWingSprites();
 const sizes=[6,12,4,22,14,26,19,15,35,33,33.35,13.8,30,27,11,23,17,34,35,24,14,31,9,8,6,32,32,14,18,10,8,11,25,30,30,28,22,28,23,29,31,18,14,16,14,8,32,6,15,6,13,23,56,50,48,31,56,13,21,24,31,18,12,8,12,6,13,15,4,4,6,7,4,4,5,6,8,12,12,6,15,24,13,11,12,3,3,30,29,29,27,21,18,35,56,11,30,29,20,11,9,4],field=surface(112,112),fp=field.getContext('2d',{willReadFrequently:true});fp.imageSmoothingQuality='medium';function rareArt(k){
 const c=surface(52,52),a=c.getContext('2d'),dark='#231d1a';
 function path(d,col,w){let p=new Path2D(d);if(w){a.strokeStyle=col;a.lineWidth=w;a.stroke(p)}else{a.fillStyle=col;a.fill(p)}}
