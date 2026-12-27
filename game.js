@@ -219,7 +219,7 @@ function total(){return pts+score*500-miss}
 const catchPoints=[0,10,20,30,50,100];
 function value(b){return group(b.k)===0?50:catchPoints[types[b.k][2]]}
 let combo=0,emptyHits=0,dest=0,rank=0,reason='',ranks=[];
-const boardURL="https://script.google.com/macros/s/AKfycbzyldgpoIRPG_7euAwAmDPArW9Y9b-X8ho3sfguwO76HfTHJxMMHG3hikttHd9TUXg/exec",shared=!!boardURL;
+const boardURL="",shared=!!boardURL;
 let boardMsg='',seq=0,lastRun=null;
 function topRows(rows,k){return rows.slice().sort((a,b)=>b[k]-a[k]||b[1-k]-a[1-k]).slice(0,10)}
 function keepBoth(rows){
