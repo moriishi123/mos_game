@@ -1,0 +1,3 @@
+body{margin:0;background:#0e1816;display:grid;min-height:100dvh;place-items:center}#sudachi canvas{max-width:min(100vw,133.33dvh)}canvas:focus{outline:none}
+
+#sudachi{display:grid;place-items:center;width:100%;background:#0e1816;overflow:hidden}#sudachi canvas{display:block;width:100%;height:auto;image-rendering:pixelated;touch-action:manipulation;user-select:none}#sudachi:fullscreen{width:100vw;height:100dvh}#sudachi:fullscreen canvas{width:min(100vw,133.333dvh)}
