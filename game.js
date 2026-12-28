@@ -471,11 +471,19 @@ b.x=clamp(b.x,edge,208-edge);b.y=clamp(b.y,top,bottom)
 let positions=[0,1,2,3],callIn=.45;
 function places(){
 let ids=positions.filter(j=>nest[j]);
+if(ids.length===4){
+ for(let back=0;back<2;back++){
+  if(!(nest[ids[back]].egg>0))continue;
+  const front=[back+2,3-back].find(i=>!nest[ids[i]].egg);
+  if(front!==undefined)[ids[front],ids[back]]=[ids[back],ids[front]];
+ }
+ positions=ids;
+}
 let layout=[[],[[104,96,436]],[[84,94,411],[124,94,411]],[[69,90,401],[139,90,401],[104,99,434]],[[82,77,134],[126,77,134],[80,110,464],[128,110,464]]][ids.length];
 const slots=ids.map((j,i)=>[j,...layout[i]]);
 if(slots.length===4){
  for(const slot of slots)if(nest[slot[0]].egg>0&&slot[2]===110)slot[2]=100;
- slots.sort(([a],[b])=>Number(nest[a].egg>0)-Number(nest[b].egg>0))
+
 }
 return slots
 }
