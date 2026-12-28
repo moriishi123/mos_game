@@ -208,7 +208,7 @@ function settings(){
  btn('ノーマル',340,117,188,48,()=>selectedHard=false,!selectedHard);
  btn('ハード',545,117,188,48,()=>selectedHard=true,selectedHard)
  }
- tx(selectedHard?'ハード　托卵タイマーが2倍速になり、羽音が聞こえません':'ノーマル　カッコウが托卵すると羽音が聞こえます',416,192,18,'#ffdf9a');
+ if(selectedHard)tx('托卵の確率が2倍になり、羽音が聞こえなくなります',416,192,18,'#ffdf9a');
  volume(0,'BGM・環境音',259);volume(1,'効果音・鳴き声',353);
  for(let i=0;i<2;i++){box(90,293+94*i,654,6,'#405847');if(mix[i])box(90,293+94*i,6.54*mix[i],6,'#f5cf80')}
  btn('キャンセル',93,470,286,59,()=>draft=null);
@@ -472,7 +472,12 @@ let positions=[0,1,2,3],callIn=.45;
 function places(){
 let ids=positions.filter(j=>nest[j]);
 let layout=[[],[[104,96,436]],[[84,94,411],[124,94,411]],[[69,90,401],[139,90,401],[104,99,434]],[[82,77,134],[126,77,134],[80,110,464],[128,110,464]]][ids.length];
-return ids.map((j,i)=>[j,...layout[i]])
+const slots=ids.map((j,i)=>[j,...layout[i]]);
+if(slots.length===4){
+ for(const slot of slots)if(nest[slot[0]].egg>0&&slot[2]===110)slot[2]=100;
+ slots.sort(([a],[b])=>Number(nest[a].egg>0)-Number(nest[b].egg>0))
+}
+return slots
 }
 function peep(b,delay=0){
 if(!ac||ac.state!=='running'||document.hidden||!vol[1]||pause||draft||scene!==0)return;
@@ -502,11 +507,11 @@ let hungry=birds.filter(b=>b.h<35);
 peep(choose(hungry.length?hungry:birds));
 callIn=(hungry.length?1.6:3.5)+rand()*1.9
 }
-function chick(){return {h:82,g:0,special:false,egg:0,bite:0}}function start(){resetEvening();loadField();combo=emptyHits=rank=0;miss=flash=camo=catches=wrong=missTrips=extra=0;seeRanks=false;route=2;positions=[0,1,2,3];clock=150;hunger=100;food=score=sel=pts=0;pause=false;bag=[];skins=[];raid=25+rand()*22;nest=[{...chick(),egg:10},{...chick(),egg:10},null];go(0);notify('卵は10秒で孵ります。餌探しへ！')}function go(n){helpIndex=0;seq++;if(n==="ranks"){boardHard=hard;refreshBoard()}flipX=(n===3||n===5)&&rand()<.5;flash=0;scene=n;if(n===0)callIn=.4;life=0;bugs=[];if(!pools[n])return;route=n===6?2:n+1;spawn(n,roll(evening||clock<=60,rand()))}
+function chick(){return {h:82,g:0,special:false,egg:0,bite:0,laidAt:t}}function start(){resetEvening();loadField();combo=emptyHits=rank=0;miss=flash=camo=catches=wrong=missTrips=extra=0;seeRanks=false;route=2;positions=[0,1,2,3];clock=150;hunger=100;food=score=sel=pts=0;pause=false;bag=[];skins=[];raid=25+rand()*22;nest=[{...chick(),egg:10},{...chick(),egg:10},null];go(0);notify('卵は10秒で孵ります。餌探しへ！')}function go(n){helpIndex=0;seq++;if(n==="ranks"){boardHard=hard;refreshBoard()}flipX=(n===3||n===5)&&rand()<.5;flash=0;scene=n;if(n===0)callIn=.4;life=0;bugs=[];if(!pools[n])return;route=n===6?2:n+1;spawn(n,roll(evening||clock<=60,rand()))}
 function spawn(n,count){if(n===6)return forestSpawn(count);count=Math.min(count,2-bugs.length);for(let i=0;i<count;i++){let k=i===0&&n!==5&&rand()*66<1?({2:102,3:104,4:103})[n]:choose(pools[n]),x,y;for(let j=0;j<24;j++){x=21+rand()*166;y=34+rand()*77;if(n===5&&(k===32||group(k)===2))[x,y]=patch(blooms);if(k===10){[x,y]=patch([[40,44],[76,65],[124,36],[68,107],[50,83],[45,103],[107,46],[86,73]]);if(flipX)x=208-x};if(!bugs.some(b=>Math.hypot(b.x-x,b.y-y)<37))break
 }let {size,mm}=specimen(k,n),edge=Math.max(21,size*scaleOf(k)*.46);x=clamp(x,edge,208-edge);y=clamp(y,Math.max(34,edge+12),Math.min(111,133-edge));let speed=speciesSpeed(k);bugs.push({x,y,k,size,mm,speed,wait:0,a:rand()*6.28,f:rand()*8,dir:rand()*6.28})
 }}function lay(){let j=nest.slice(0,3).indexOf(null);if(food<need||j<0)return false;se(69,76);food-=need;nest[j]={...chick(),egg:10};return true
-}function spend(){skins.splice(sel,1);let k=bag.splice(sel,1)[0];sel=Math.max(0,Math.min(sel,bag.length-1));return k}function eat(){if(!bag.length)return notify('餌を持っていません');se(72);let k=spend(),v=types[k][1];hunger=Math.min(100,hunger+v);food=Math.min(need,food+v);notify(lay()?'産卵しました':food===need?'栄養が貯まりました。巣が空くと産卵します':types[k][0]+'を食べた　栄養 ＋'+v)
+}function spend(){skins.splice(sel,1);let k=bag.splice(sel,1)[0];sel=Math.max(0,Math.min(sel,bag.length-1));return k}function eat(){if(food>=need)return notify("栄養が最大です");if(!bag.length)return notify('餌を持っていません');se(72);let k=spend(),v=types[k][1];hunger=Math.min(100,hunger+v);food=Math.min(need,food+v);notify(lay()?'産卵しました':food===need?'栄養が貯まりました。巣が空くと産卵します':types[k][0]+'を食べた　栄養 ＋'+v)
 }let rush=null,master=null;
 const birdSheet=assets[13];
 
@@ -566,7 +571,7 @@ function fledglingCall(){
   o.connect(a);a.connect(master);o.start(at);o.stop(at+.61)
  }
 }
-function act(i){let b=nest[i];if(!b)return;if(b.egg>0){nest[i]=null;let laid=lay();notify((b.special?'托卵を取り除いた':'自分の卵を落としてしまった')+(laid?'　新しい卵を産みました':''));return}if(!bag.length)return notify('餌を持っていません');let k=spend(),v=types[k][1];b.h=Math.min(100,b.h+v);b.g+=v;if(b.special&&b.g>=100){revealCuckoo(i);return}if(b.g<100)se(76,79);b.bite=.55;if(b.g>=100){nest[i]=null;score++;fledglingCall();notify('巣立ち ＋500点'+(lay()?'　新しい卵を産みました':''))
+function act(i){let b=nest[i];if(!b)return;if(b.egg>0){if(t-b.laidAt<.5)return;nest[i]=null;let laid=lay();notify((b.special?'托卵を取り除いた':'自分の卵を落としてしまった')+(laid?'　新しい卵を産みました':''));return}if(!bag.length)return notify('餌を持っていません');let k=spend(),v=types[k][1];b.h=Math.min(100,b.h+v);b.g+=v;if(b.special&&b.g>=100){revealCuckoo(i);return}if(b.g<100)se(76,79);b.bite=.55;if(b.g>=100){nest[i]=null;score++;fledglingCall();notify('巣立ち ＋500点'+(lay()?'　新しい卵を産みました':''))
 }else{notify(types[k][0]+'を与えた',1.1);peep(b,.17);callIn=2.6}
 }function catchAt(x,y){if(flash)return;let front=layers().reverse().find(b=>{let zoom=bugZoom(b),dx=(x-b.x)/zoom,dy=(y-b.y)/zoom/squash(b),l=Math.cos(b.a)*dx+Math.sin(b.a)*dy,h=-Math.sin(b.a)*dx+Math.cos(b.a)*dy;let r=b.size*depth(b)*(scene===3||scene===5?coverage[b.k]:1)/2;let pad=(.5+1.25*clamp((16-2*r*zoom)/8,0,1))/zoom;if(scene===3||scene===5){
 let wing=group(b.k)===1,ax=wing ? .71+.29*Math.cos(t*9+b.f):1;
@@ -790,7 +795,7 @@ function beg(img,stage,b,i){
  ctx.putImageData(out,0,0);gapes.set(key,c);return c
 }
 
-function depth({x,y}){return scene===3?.77+.004*y:scene===5?1:scene===4?1+.0016*(y-73+.2*(x-104)):1+.00045*(y-73)}function scaleOf(k){return lengthMM[k]>=90?.8:1}function bugZoom(b){return Math.max((scene===4?1.1*2/3:1)*scaleOf(b.k),3.5/(b.size*depth(b)*coverage[b.k]))}function squash(b){return scene===3?.88:scene===4?.98+.2*(depth(b)-1):1}function appearance(b){return b.k===11?12:b.k>=12?b.k+1:b.k}
+function depth({x,y}){return scene===3?.77+.004*y:scene===5?1:scene===4?1+.0016*(y-73+.2*(x-104)):1+.00045*(y-73)}function scaleOf(k){return lengthMM[k]>=90?.8:1}function bugZoom(b){return Math.max((scene===4?1.1*2/3:1)*scaleOf(b.k),3.5/(b.size*depth(b)*coverage[b.k]))*(scene===2?1.15:scene===4?1.25:1)}function squash(b){return scene===3?.88:scene===4?.98+.2*(depth(b)-1):1}function appearance(b){return b.k===11?12:b.k>=12?b.k+1:b.k}
 // Outer limb masks in percent of sprite width: lateral start, top, leg divisions, maximum reach.
 const legMasks={
 0:[9,27,44,59],4:[16,15,25,47],6:[14,32,53,60,31],7:[12,11,30,54],
@@ -917,9 +922,9 @@ zone(x-64,y-(Y===110?140:185),128,Y===110?178:223,()=>act(i));zone(x-54,yy,108,3
 }}if(!nest.some(Boolean))shade('親鳥が餌を食べると、産卵のための栄養が貯まります',416,350,21)
 }if(pools[scene])shade(['','','木の幹','草むら','倒木','花畑','木の枝'][scene],76,104,21,'#fff9de',serif);let grad=g.createLinearGradient(0,499,0,624);grad.addColorStop(0,'#07151300');grad.addColorStop(1,'#071513ed');wash(grad);stock();box(644,488,172,38,'#0c201edf');tx(combo+' コンボ',730,508,19,combo?'#ffdd85':'#fff9de');btn('自分で食べる',295,544,206,64,eat);btn(scene===0?'餌探し':'次へ',514,544,135,64,onward,true);btn('巣へ戻る',662,544,154,64,()=>{if(scene!==0)leave(0)},scene!==0)
 }let helpIndex=0;
-const guide=[[["制限時間内に多くのヒナを巣立たせましょう"],["「餌探し」のボタンを押して、ヒナに食べさせる虫を","捕まえに行きましょう"],["虫を捕まえたら巣に戻りましょう。","ヒナをクリックすると給餌することができます"],["ヒナには空腹度と成長度があり、空腹度が0になると","死亡します。成長度がMAXになると巣立ちます"],["親鳥（プレイヤー）は、虫を食べることで","新たな卵を産む事が出来ます"]],[["画面内の虫がいなくなったら次の画面に行きましょう"],["画面内に虫がまだいるのに次の画面に移動した場合","ペナルティがあります。見落とさないようにしましょう"],["擬態している虫がいるかもしれません。","注意深く観察しましょう"]],[["羽音が聞こえたら、カッコーが托卵した合図です"],["すぐに自分の巣に戻って、","カッコーの卵を巣から落としましょう"],["間違えて自分の卵を落とさないように気を付けてください"]]];
+const guide=[[["制限時間内に多くのヒナを巣立たせましょう"],["「餌探し」のボタンを押して、ヒナに食べさせる虫を","捕まえに行きましょう"],["虫を捕まえたら巣に戻りましょう。","ヒナをクリックすると給餌することができます"],["ヒナには空腹度と成長度があり、空腹度が0になると","死亡します。成長度がMAXになると巣立ちます"],["親鳥（プレイヤー）は、虫を食べることで","新たな卵を産む事が出来ます"]],[["画面内の虫がいなくなったら次の画面に行きましょう"],["画面内に虫がまだいるのに次の画面に移動した場合","ペナルティがあります。見落とさないようにしましょう"],["擬態している虫がいるかもしれません。","注意深く観察しましょう"]],[["羽音が聞こえたら、カッコウが托卵した合図です"],["すぐに自分の巣に戻って、","カッコウの卵を巣から落としましょう"],["間違えて自分の卵を落とさないように気を付けてください"]]];
 function info(){wash('#061511ad');box(45,30,742,564,'#102820f5','#fff7cf88');tx(pause?'ルール':'遊び方',416,83,32,'#ffedbd',serif);zones=[];
-let rows=guide[helpIndex];if(hard&&helpIndex===2)rows=[['ハードでは托卵の頻度が2倍になり、羽音は聞こえません'],['こまめに巣に戻って、カッコーの卵を探しましょう'],guide[2][2]];let y=helpIndex===0?126:161;
+let rows=guide[helpIndex];let y=helpIndex===0?126:161;
 g.save();g.font='600 21px '+sans;g.textAlign='left';g.textBaseline='middle';
 for(let lines of rows){
  g.fillStyle='#ffda88';g.fillText('●',88,y);
@@ -932,7 +937,9 @@ if(helpIndex>0)btn('‹ 前のページ',93,434,207,54,()=>helpIndex--);
 tx((helpIndex+1)+' / 3',416,461,23,'#ffdf99');
 if(helpIndex<2)btn('次のページ ›',532,434,207,54,()=>helpIndex++);
 btn('タイトルへ',93,510,207,55,()=>{pause=false;go('home')});btn('設定',313,510,206,55,options);btn(pause?'つづける':'はじめる',532,510,207,55,()=>{if(pause)pause=false;else start()},true)
-}function library(){wash('#1a251ba6');box(28,23,776,578,'#f8f0d7');tx('昆虫図鑑',416,66,33,'#303d27',serif);tx(activeBugs.filter(i=>book[i]).length+' ／ '+activeBugs.length+' 種',689,66,18,'#486041');activeBugs.forEach((i,pos)=>{if(Math.floor(pos/12)!==page)return;let v=types[i],x=52+369*(pos%2),y=94+Math.floor(pos%12/2)*70;box(x,y,355,68,'#e7dcba');if(book[i]){icon(i>=11?i+1:i,x+47,y+34);tx(v[0]+'  〔'+styles[group(i)]+'〕',x+212,y+15,v[0].length>10?13:15,'#362f20');tx('★'.repeat(v[2])+'　＋'+v[1]+'　捕獲 '+book[i]+' 匹',x+213,y+35,14,'#7e5a26');tx('最大サイズ　'+sizeLabel(i),x+213,y+54,14,'#395848')
+}function library(){wash('#1a251ba6');box(28,23,776,578,'#f8f0d7');tx('昆虫図鑑',416,66,33,'#303d27',serif);tx(activeBugs.filter(i=>book[i]).length+' ／ '+activeBugs.length+' 種',689,66,18,'#486041');activeBugs.forEach((i,pos)=>{if(Math.floor(pos/12)!==page)return;let v=types[i],x=52+369*(pos%2),y=94+Math.floor(pos%12/2)*70;box(x,y,355,68,'#e7dcba');if(book[i]){icon(i>=11?i+1:i,x+47,y+34);tx(v[0]+'  〔'+styles[group(i)]+'〕',x+212,y+15,v[0].length>10?13:15,'#362f20');tx('★'.repeat(v[2])+'　＋'+v[1]+'　捕獲 '+book[i]+' 匹',x+213,y+35,14,'#7e5a26');const label=sizeLabel(i),maxed=label.endsWith('　MAX');
+tx('捕獲最大サイズ　'+label.replace('　MAX',''),x+(maxed?188:213),y+54,14,'#395848');
+if(maxed)tx('MAX',x+307,y+54,17,'#bf1717',sans,900)
 }else tx('未発見',x+177,y+34,19,'#827558')
 });btn('前へ',60,522,145,50,()=>page=(page+bookPages-1)%bookPages);tx((page+1)+' / '+bookPages,250,548,19,'#303d27');btn('次へ',627,522,145,50,()=>page=(page+1)%bookPages);btn('タイトルへ',296,522,240,50,()=>go('home'))
 }function render(){zones=[];p.save();if(scene===3||scene===5){p.translate(flipX?208:0,0);p.scale(flipX?-1:1,1)}p.drawImage(scene===6?forest.c:images[typeof scene==='number'?(scene===5?49:scene):scene==='book'?3:scene==='end'?0:1],0,0);p.restore();if(scene===0){nestArt();if(rush)drawDeparture()}if(pools[scene])wildlife();stamp();eveningLight();if(draft)settings();else if(pause||scene==='help')info();else if(scene==='home')home();else if(scene==='book')library();else if(scene==='ranks')ranking();else if(scene==='end')results();else{status();reveal()}if(life>0&&!pause){let w=Math.min(804,note.length*20+50);box(416-w/2,85,w,42,'#081e18eb');tx(note,416,106,19)}if(welcome){
