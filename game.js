@@ -264,18 +264,47 @@ async function board(row){
  }finally{clearTimeout(timer)}
 }
 let pendingName=null, saving=false;
-function askName(run){
+const waiting=new Map();
+function waitKey(){return 'nest-wait-v1-'+(shared?'online':'local')+(boardHard?'-hard':'-normal')}
+function pendingRows(){
+ const key=waitKey();
+ if(!waiting.has(key)){
+ let rows=[];
+ try{rows=JSON.parse(localStorage.getItem(key)||'[]').filter(r=>Array.isArray(r)&&Number.isSafeInteger(r[0])&&Number.isSafeInteger(r[1])&&typeof r[2]==='string')}catch{}
+ waiting.set(key,rows)
+ }
+ return waiting.get(key)
+}
+function savePending(rows){
+ const key=waitKey();waiting.set(key,rows);
+ try{localStorage.setItem(key,JSON.stringify(rows))}catch{}
+}
+function deferRun(run){
+ savePending([...pendingRows().filter(r=>r[2]!==run[2]),run.slice(0,3)])
+}
+function reconcile(rows){
+ const a=pendingRows(),b=a.filter(r=>!rows.some(x=>x[2]===r[2])&&(qualifies(rows,r,0)||qualifies(rows,r,1)));
+ if(a.length!==b.length)savePending(b)
+}
+function askName(run,choices=null){
  if(pendingName)return;
  const form=document.createElement('form');
  form.style.cssText='position:fixed;z-index:2147483647;top:50%;left:50%;transform:translate(-50%,-50%);width:min(88vw,360px);max-height:88dvh;overflow:auto;box-sizing:border-box;padding:20px;text-align:center;color:#fff4d6;background:#12372e;border:2px solid #f7d48b;border-radius:15px;font:16px/1.6 sans-serif;box-shadow:0 0 0 150vmax #061610a8';
- form.innerHTML='<strong style="font-size:21px;color:#ffdc80">トップ10入り！　'+run[0]+' 点</strong><br><label>'+(shared?'全員に公開する':'この端末で使う')+'ニックネーム<input autocomplete="off" placeholder="10文字まで・空欄は匿名" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:12px 0;font:18px sans-serif;border-radius:6px"></label><button type="button" style="padding:10px;font-size:16px">あとで</button> <button type="submit" style="padding:10px 24px;background:#ffdc80;font-size:16px">登録する</button>';
+ form.innerHTML='<strong style="font-size:21px;color:#ffdc80">トップ10入り！　'+run[0]+' 点</strong><br><label>'+(shared?'全員に公開する':'この端末で使う')+'ニックネーム<input autocomplete="off" placeholder="10文字まで" style="display:block;width:100%;box-sizing:border-box;padding:10px;margin:12px 0;font:18px sans-serif;border-radius:6px"></label><div style="margin-bottom:12px">空欄の場合は匿名になります。</div><button type="submit" style="padding:10px 24px;background:#ffdc80;font-size:16px">登録する</button>';
  const field=form.querySelector('input');
  field.value=run[3]||'';
+ if(choices){
+ form.querySelector('strong').textContent=modeName(boardHard)+'・未登録の記録';
+ const select=document.createElement('select');
+ select.style.cssText='width:100%;padding:8px;margin:10px 0;font-size:16px';
+ choices.forEach((r,i)=>select.add(new Option((i+1)+'　'+r[0]+' 点　'+r[1]+' 羽',i)));
+ select.onchange=()=>{run=choices[select.selectedIndex]};
+ form.insertBefore(select,form.querySelector('label'))
+ }
  function close(){form.remove();pendingName=null}
- form.querySelector('button').onclick=()=>{close();boardMsg='名前入力待ち'};
  form.onsubmit=e=>{
  e.preventDefault();
- run[3]=Array.from(field.value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('')||'匿名';
+ run[3]=Array.from(field.value.replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g,'').trim()).slice(0,10).join('')||'匿名さん';
  close();refreshBoard(run)
  };
  pendingName=form;root.appendChild(form);field.focus()
@@ -285,15 +314,15 @@ async function refreshBoard(run){
  try{
  const rows=await board();
  if(seq!==token)return;
- ranks=rows;boardMsg='';
+ ranks=rows;boardMsg='';reconcile(rows);
  if(!run)return;
  if(!rows.some(x=>x[2]===run[2])){
- if(!qualifies(rows,run,0)&&!qualifies(rows,run,1))return;
+ if(!qualifies(rows,run,0)&&!qualifies(rows,run,1)){if(run[3])boardMsg='現在はトップ10圏外です';return}
  boardMode=qualifies(rows,run,0)?0:1;
  if(!run[3]){boardMsg='名前入力待ち';askName(run);return}
  boardMsg='登録中…';saving=true;
  const updated=await board(run);if(seq!==token)return;
- ranks=updated;boardMsg=''
+ ranks=updated;reconcile(updated);boardMsg=''
  }
  rank=ranks.findIndex(x=>x[2]===run[2])+1;
  if(!rank)boardMsg='登録結果を確認できません';
@@ -394,7 +423,11 @@ function ranking(){
 wash('#10221ab8');box(100,24,632,544,'#112a22f7','#f7ecc491',14);
 for(let i=0;i<2;i++)btn(modeName(!!i),220+i*202,36,190,45,()=>{if(boardHard!==!!i){boardHard=!!i;refreshBoard()}},boardHard===!!i);
 showBoard(false);
-btn('タイトルへ',295,480,242,58,()=>go('home'))
+const later=pendingRows();
+if(later.length){
+ btn('タイトルへ',130,480,210,58,()=>go('home'));
+ btn('名前を入力（'+later.length+'件）',352,480,350,58,()=>{if(!saving&&boardMsg!=='集計中…')askName(later[0],later)},true)
+}else btn('タイトルへ',295,480,242,58,()=>go('home'))
 }
 function reveal(){
 if(!flash)return;
